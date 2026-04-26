@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tabby — Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tabby-tokens.css?v=3">
+<style>
+  html, body, #root { margin: 0; height: 100%; }
+  body { background: #ece8df; font-family: var(--ff-body); color: var(--ink); overflow: hidden; }
+
+  /* Inlined split-bar animation (mirrors tokens.css; ensures it ships even if css cache is stale) */
+  @keyframes splitDraw {
+    0%   { transform: scaleX(0); opacity: 0.2; }
+    60%  { transform: scaleX(1); opacity: 0.55; }
+    100% { transform: scaleX(1); opacity: var(--seg-opacity, 0.45); }
+  }
+  @keyframes splitDrawMine {
+    0%   { transform: scaleX(0); opacity: 0.2; }
+    60%  { transform: scaleX(1); opacity: 0.6; }
+    85%  { transform: scaleX(1.04); opacity: 1; }
+    100% { transform: scaleX(1); opacity: 1; }
+  }
+  @keyframes shareNumPop {
+    0%   { transform: translateY(2px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  .tab-split-seg {
+    transform-origin: left center;
+    animation: splitDraw 700ms cubic-bezier(.22,1,.36,1) both;
+  }
+  .tab-split-seg.is-mine {
+    animation-name: splitDrawMine;
+    animation-duration: 900ms;
+  }
+  .tab-split-share-num {
+    display: inline-block;
+    animation: shareNumPop 500ms cubic-bezier(.22,1,.36,1) both;
+    animation-delay: 700ms;
+  }
+</style>
+</head>
+<body class="tab-root">
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="browser-window.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+
+<script type="text/babel" src="tabby-data.jsx"></script>
+<script type="text/babel" src="tabby-primitives.jsx"></script>
+<script type="text/babel" src="tabby-customer.jsx"></script>
+<script type="text/babel" src="tabby-staff.jsx"></script>
+<script type="text/babel" src="tabby-kitchen.jsx"></script>
+<script type="text/babel" src="tabby-owner.jsx"></script>
+<script type="text/babel" src="tabby-onboarding.jsx"></script>
+<script type="text/babel" src="tabby-edges.jsx"></script>
+<script type="text/babel" src="tabby-customer-detail.jsx"></script>
+
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "accent": "terracotta",
+  "density": "regular",
+  "cardStyle": "soft",
+  "showAnnotations": true
+}/*EDITMODE-END*/;
+
+const ACCENT_HUES = {
+  terracotta: { terra: "oklch(0.62 0.14 38)", terra2: "oklch(0.55 0.16 38)", soft: "oklch(0.93 0.04 40)" },
+  plum:       { terra: "oklch(0.50 0.13 12)", terra2: "oklch(0.42 0.15 12)", soft: "oklch(0.93 0.04 12)" },
+  forest:     { terra: "oklch(0.50 0.10 145)", terra2: "oklch(0.42 0.12 145)", soft: "oklch(0.93 0.04 145)" },
+  cobalt:     { terra: "oklch(0.50 0.13 250)", terra2: "oklch(0.42 0.15 250)", soft: "oklch(0.93 0.04 250)" },
+};
+
+// ---------- Phone artboard wrapping ----------
+function PhoneArtboard({ children }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", padding: 0, height: "100%", background: "transparent" }}>
+      <div style={{ transform: "scale(0.78)", transformOrigin: "top center" }}>
+        <IOSDevice width={390} height={844}>
+          <IOSStatusBar />
+          <div style={{ position: "absolute", inset: 0, top: 60, overflow: "hidden" }}>
+            {children}
+          </div>
+        </IOSDevice>
+      </div>
+    </div>
+  );
+}
+
+// fallback if IOSDevice export name differs
+function SafePhone({ children, height = 844 }) {
+  return (
+    <div style={{
+      width: 390, height, background: "var(--paper)",
+      borderRadius: 44, border: "10px solid #1a1410",
+      boxShadow: "0 18px 48px -16px rgba(40,25,15,.45), 0 4px 14px rgba(40,25,15,.18)",
+      overflow: "hidden", position: "relative",
+      margin: "0 auto",
+    }}>
+      {/* dynamic island */}
+      <div style={{ position: "absolute", top: 8, left: "50%", transform: "translateX(-50%)", width: 96, height: 28, borderRadius: 999, background: "#0a0806", zIndex: 30 }}/>
+      <div style={{ position: "absolute", top: 14, left: 28, fontSize: 13, fontWeight: 600, fontFamily: "-apple-system, system-ui", zIndex: 31, color: "var(--ink)" }}>22:38</div>
+      <div style={{ position: "absolute", top: 14, right: 28, display: "flex", gap: 4, alignItems: "center", zIndex: 31, color: "var(--ink)" }}>
+        <svg width="16" height="11" viewBox="0 0 19 12"><rect x="0" y="7.5" width="3.2" height="4.5" rx="0.7" fill="currentColor"/><rect x="4.8" y="5" width="3.2" height="7" rx="0.7" fill="currentColor"/><rect x="9.6" y="2.5" width="3.2" height="9.5" rx="0.7" fill="currentColor"/><rect x="14.4" y="0" width="3.2" height="12" rx="0.7" fill="currentColor"/></svg>
+        <svg width="22" height="11" viewBox="0 0 27 13"><rect x="0.5" y="0.5" width="23" height="12" rx="3.5" stroke="currentColor" strokeOpacity="0.45" fill="none"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/></svg>
+      </div>
+      <div style={{ position: "absolute", inset: "44px 0 0 0", overflow: "hidden" }}>
+        {children}
+      </div>
+      {/* home indicator */}
+      <div style={{ position: "absolute", bottom: 8, left: "50%", transform: "translateX(-50%)", width: 134, height: 5, borderRadius: 999, background: "var(--ink)", opacity: 0.85, zIndex: 30 }}/>
+    </div>
+  );
+}
+
+function MiniPhone({ children, scale = 0.62 }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-start", height: "100%", paddingTop: 20 }}>
+      <div style={{ transform: `scale(${scale})`, transformOrigin: "top center" }}>
+        <SafePhone>{children}</SafePhone>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Browser/tablet artboard ----------
+function ScreenFrame({ children, label = "tabby.bar", chrome = "browser" }) {
+  return (
+    <div style={{
+      height: "100%", width: "100%", background: "var(--bg-2)",
+      borderRadius: 12, overflow: "hidden",
+      display: "flex", flexDirection: "column",
+      border: "1px solid var(--line)",
+      boxShadow: "var(--sh-2)",
+    }}>
+      <div style={{
+        height: 36, background: "#2a2520", color: "#bbb",
+        display: "flex", alignItems: "center", padding: "0 14px", gap: 10,
+        fontFamily: "var(--ff-mono)", fontSize: 11,
+        flexShrink: 0,
+      }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ width: 11, height: 11, borderRadius: 999, background: "#ff5f57" }}/>
+          <div style={{ width: 11, height: 11, borderRadius: 999, background: "#febc2e" }}/>
+          <div style={{ width: 11, height: 11, borderRadius: 999, background: "#28c840" }}/>
+        </div>
+        <div style={{ flex: 1, textAlign: "center", color: "#e1d9cd", letterSpacing: 0.04 }}>{label}</div>
+        <div style={{ width: 50 }}/>
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+
+  // apply accent variable
+  React.useEffect(() => {
+    const a = ACCENT_HUES[t.accent] || ACCENT_HUES.terracotta;
+    document.documentElement.style.setProperty("--terra", a.terra);
+    document.documentElement.style.setProperty("--terra-2", a.terra2);
+    document.documentElement.style.setProperty("--terra-soft", a.soft);
+  }, [t.accent]);
+
+  return (
+    <>
+      <DesignCanvas>
+
+        {/* ──────────── HERO / SYSTEM CARD ──────────── */}
+        <DCSection id="intro" title="Tabby — self-service ordering for small Chilean bars" subtitle="Hi-fi prototype · scenario: 4 friends at Mesa 7, Bar de Cami · all 4 views connected">
+          <DCArtboard id="cover" label="System overview" width={920} height={520}>
+            <div className="tab-paper" style={{ height: "100%", padding: 36, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              <div>
+                <div className="tab-note-tag">prototype · v1</div>
+                <h1 className="t-display" style={{ fontSize: 64, lineHeight: 1, margin: "10px 0 6px", letterSpacing: -0.01 }}>El bar se atiende solo,</h1>
+                <h1 className="t-display" style={{ fontSize: 64, lineHeight: 1, margin: 0, fontStyle: "italic", color: "var(--terra)" }}>el garzón solo entrega.</h1>
+                <div style={{ marginTop: 18, fontSize: 15, color: "var(--ink-2)", maxWidth: 640, lineHeight: 1.45 }}>
+                  Customers scan a QR, order from their phone, and split the bill among themselves —
+                  no app downloads, no waiter chasing. Tabby targets bars with 1–6 tables priced out by Toteat or Bsale.
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12 }}>
+                {[
+                  { k: "Customer", l: "QR → menú → mi cuenta", c: "var(--terra)" },
+                  { k: "Staff",    l: "tabs · cobrar · manual", c: "var(--copper)" },
+                  { k: "Kitchen",  l: "cola live + pickup screen", c: "var(--sage)" },
+                  { k: "Owner",    l: "ventas · CRM · carta", c: "var(--ink)" },
+                ].map(p => (
+                  <div key={p.k} style={{ padding: 14, borderRadius: 12, border: "1px solid var(--line)", background: "var(--paper)" }}>
+                    <Dot c={p.c} size={8}/>
+                    <div className="t-display" style={{ fontSize: 22, marginTop: 6 }}>{p.k}</div>
+                    <div style={{ fontSize: 12, color: "var(--ink-3)", fontFamily: "var(--ff-mono)", marginTop: 2 }}>{p.l}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 14, fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--ff-mono)", letterSpacing: 0.03 }}>
+                <span>warm cream + espresso · terracotta accents</span>
+                <span>·</span>
+                <span>Instrument Serif × Inter Tight × JetBrains Mono</span>
+                <span>·</span>
+                <span>Spanish (Chile) UI, English annotations</span>
+              </div>
+            </div>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── CUSTOMER FLOW ──────────── */}
+        <DCSection id="customer" title="① Customer · QR scan → order → split the bill" subtitle="The wedge: zero install, opt-in identity, snapshot-based shared items math">
+          <DCArtboard id="c1" label="01 · Returning customer welcome" width={340} height={620}>
+            <MiniPhone><CustomerEntry /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c2" label="02 · Menu · Tragos" width={340} height={620}>
+            <MiniPhone><CustomerMenu /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c3" label="03 · Add shared mojito (÷4)" width={340} height={620}>
+            <MiniPhone><CustomerProductSheet /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c4" label="04 · Mi cuenta — split visualization ★" width={340} height={620}>
+            <MiniPhone><CustomerMiCuenta /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c5" label="05 · Cart · review before sending" width={340} height={620}>
+            <MiniPhone><CustomerCart /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c6" label="06 · Thanks + identity capture (post-pago)" width={340} height={620}>
+            <MiniPhone><CustomerThanks /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="c7" label="07 · Offline · outbox + cached menu" width={340} height={620}>
+            <MiniPhone><CustomerOffline /></MiniPhone>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── STAFF ──────────── */}
+        <DCSection id="staff" title="② Staff · Waiter dashboard, tab detail, cobrar" subtitle="One screen the waiter never has to leave; alerts surface only what needs action">
+          <DCArtboard id="s1" label="01 · Dashboard — Mesa 4 pidiendo cuenta" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/staff/tabs"><StaffDashboard /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="s2" label="02 · Tab detail · Mesa 7" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/staff/tabs/mesa-7"><StaffTabDetail /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="s3" label="03 · Cobrar · Carla (sub-cuenta #1)" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/staff/tabs/mesa-7"><StaffCobrar /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="s4" label="04 · Pedido manual · walk-in / teléfono" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/staff/manual"><StaffManualOrder /></ScreenFrame>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── KITCHEN + PICKUP ──────────── */}
+        <DCSection id="kitchen" title="③ Kitchen / Bar · Live queue + Public pickup screen" subtitle="Three lanes (sent → preparing → ready). Pickup screen is unauth, projection-friendly.">
+          <DCArtboard id="k1" label="Kitchen + Bar live queue" width={1100} height={620}>
+            <ScreenFrame label="app.tabby.bar/kitchen"><KitchenQueue /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="k2" label="Public pickup screen · /p/bardecami" width={1100} height={620}>
+            <ScreenFrame label="app.tabby.bar/p/bardecami"><PickupScreen /></ScreenFrame>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── OWNER ──────────── */}
+        <DCSection id="owner" title="④ Owner · Sales overview, CRM, menu management" subtitle="Mobile-friendly but shown at desktop width. Freemium counter is always visible.">
+          <DCArtboard id="o1" label="Overview · sábado, 22:38" width={1180} height={760}>
+            <ScreenFrame label="app.tabby.bar/dashboard"><OwnerOverview /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="o2" label="Customers · CRM with auto-segments" width={1180} height={760}>
+            <ScreenFrame label="app.tabby.bar/dashboard/customers"><OwnerCRM /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="o3" label="Menu management · Tragos" width={1180} height={760}>
+            <ScreenFrame label="app.tabby.bar/dashboard/menu"><OwnerMenu /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="o4" label="Plan & freemium cap (412/500)" width={1180} height={760}>
+            <ScreenFrame label="app.tabby.bar/dashboard/plan"><OwnerPlan /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="o5" label="Customer detail · Sofía (en riesgo) ★" width={1180} height={820}>
+            <ScreenFrame label="app.tabby.bar/dashboard/customers/sofia"><OwnerCustomerDetail /></ScreenFrame>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── EDGE CASES ──────────── */}
+        <DCSection id="edges" title="⑥ Edge cases · sold out, payment failed, tab merge" subtitle="The states most prototypes skip — but where real bars feel the product's quality.">
+          <DCArtboard id="e1" label="Item 86'd · 'se acabó'" width={340} height={620}>
+            <MiniPhone><EdgeCustomerSoldOut /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="e2" label="Pago rechazado · graceful recovery" width={340} height={620}>
+            <MiniPhone><EdgePaymentFailed /></MiniPhone>
+          </DCArtboard>
+          <DCArtboard id="e3" label="Combinar sub-cuentas (staff)" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/staff/tabs/mesa-7/merge"><EdgeTabMerge /></ScreenFrame>
+          </DCArtboard>
+        </DCSection>
+
+        {/* ──────────── ONBOARDING ──────────── */}
+        <DCSection id="onboarding" title="⑤ Owner onboarding · 5 steps, < 10 min" subtitle="Resumable wizard. Step 3 (carta) shown; QR sheet is the deliverable of step 5.">
+          <DCArtboard id="ob1" label="Step 3 · Carta (template + preview)" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/onboarding"><OwnerOnboarding /></ScreenFrame>
+          </DCArtboard>
+          <DCArtboard id="ob2" label="Step 5 · Hoja de QR para imprimir" width={1100} height={680}>
+            <ScreenFrame label="app.tabby.bar/dashboard/spots"><OwnerQRSheet /></ScreenFrame>
+          </DCArtboard>
+        </DCSection>
+
+      </DesignCanvas>
+
+      {/* Tweaks */}
+      <TweaksPanel>
+        <TweakSection label="Brand accent" />
+        <TweakRadio label="Hue"
+          value={t.accent}
+          options={["terracotta","plum","forest","cobalt"]}
+          onChange={v => setTweak("accent", v)} />
+        <TweakSection label="Density" />
+        <TweakRadio label="Spacing"
+          value={t.density}
+          options={["compact","regular","comfy"]}
+          onChange={v => setTweak("density", v)} />
+        <TweakSection label="Cards" />
+        <TweakRadio label="Style"
+          value={t.cardStyle}
+          options={["flat","soft","bordered"]}
+          onChange={v => setTweak("cardStyle", v)} />
+      </TweaksPanel>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
